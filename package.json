@@ -1,0 +1,57 @@
+"use client";
+
+import { createContext, useContext, useEffect, useState, ReactNode } from "react";
+
+interface AccessibilityState {
+  contrast: boolean;
+  simplified: boolean;
+  toggleContrast: () => void;
+  toggleSimplified: () => void;
+}
+
+const AccessibilityContext = createContext<AccessibilityState | undefined>(undefined);
+
+export function AccessibilityProvider({ children }: { children: ReactNode }) {
+  const [contrast, setContrast] = useState(false);
+  const [simplified, setSimplified] = useState(false);
+
+  // Carrega preferências salvas
+  useEffect(() => {
+    const savedContrast = localStorage.getItem("bs-contrast") === "true";
+    const savedSimplified = localStorage.getItem("bs-simplified") === "true";
+    setContrast(savedContrast);
+    setSimplified(savedSimplified);
+  }, []);
+
+  // Reflete no <html> para os estilos globais (.contrast / .simplified)
+  useEffect(() => {
+    document.documentElement.classList.toggle("contrast", contrast);
+    localStorage.setItem("bs-contrast", String(contrast));
+  }, [contrast]);
+
+  useEffect(() => {
+    document.documentElement.classList.toggle("simplified", simplified);
+    localStorage.setItem("bs-simplified", String(simplified));
+  }, [simplified]);
+
+  return (
+    <AccessibilityContext.Provider
+      value={{
+        contrast,
+        simplified,
+        toggleContrast: () => setContrast((c) => !c),
+        toggleSimplified: () => setSimplified((s) => !s),
+      }}
+    >
+      {children}
+    </AccessibilityContext.Provider>
+  );
+}
+
+export function useAccessibility() {
+  const ctx = useContext(AccessibilityContext);
+  if (!ctx) {
+    throw new Error("useAccessibility deve ser usado dentro de AccessibilityProvider");
+  }
+  return ctx;
+}

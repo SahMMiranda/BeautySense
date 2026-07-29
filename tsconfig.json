@@ -1,0 +1,59 @@
+import { createClient } from "@supabase/supabase-js";
+import { mockProduct } from "./data";
+import { Product } from "./types";
+
+const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+
+// O client só é criado se as variáveis de ambiente existirem.
+// Isso permite rodar o app com dados mock antes de conectar o Supabase de verdade.
+export const supabase =
+  supabaseUrl && supabaseAnonKey ? createClient(supabaseUrl, supabaseAnonKey) : null;
+
+/**
+ * Busca um produto pelo código de barras.
+ * Enquanto o Supabase não estiver configurado (.env vazio), retorna o produto mock.
+ *
+ * Tabela sugerida no Supabase: `products`
+ * colunas: id, barcode, image, brand, name, category, description, price,
+ *          ingredients (jsonb), tags (jsonb), skin_type, usage, rating,
+ *          reviews, sensory (jsonb)
+ */
+export async function getProductByBarcode(barcode: string): Promise<Product | null> {
+  if (!supabase) {
+    return mockProduct;
+  }
+
+  const { data, error } = await supabase
+    .from("products")
+    .select("*")
+    .eq("barcode", barcode)
+    .single();
+
+  if (error || !data) {
+    console.error("Erro ao buscar produto:", error?.message);
+    return null;
+  }
+
+  return data as Product;
+}
+
+/**
+ * Favoritos do usuário — tabela sugerida: `favorites` (user_id, product_id)
+ */
+export async function toggleFavorite(userId: string, productId: string) {
+  if (!supabase) return null;
+
+  const { data: existing } = await supabase
+    .from("favorites")
+    .select("id")
+    .eq("user_id", userId)
+    .eq("product_id", productId)
+    .maybeSingle();
+
+  if (existing) {
+    return supabase.from("favorites").delete().eq("id", existing.id);
+  }
+
+  return supabase.from("favorites").insert({ user_id: userId, product_id: productId });
+}
